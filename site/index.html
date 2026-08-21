@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bridgeENV — declare your env vars, or find out at 2am</title>
+<meta name="description" content="A zero-dependency CLI that derives your app's config contract from the code that reads it, fails the pull request when the contract goes stale, and syncs values to your deploy target without a dashboard. MIT licensed.">
+<link rel="canonical" href="https://bridgeenv.theartificialbridge.com/">
+<meta property="og:title" content="bridgeENV — declare your env vars, or find out at 2am">
+<meta property="og:description" content="Derive the config contract from your code. Fail the PR, not the deploy.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0E1A2B;        /* blueprint ground */
+  --ink-2:#132339;      /* raised panel */
+  --paper:#F2F6FA;      /* cool drafting paper */
+  --rule:#274160;       /* hairline / graph rule */
+  --dim:#7C93AE;        /* secondary text */
+  --signal:#E8A33D;     /* the failure state */
+  --pass:#5FBFA4;       /* the clean state */
+  --sheet: 28px;        /* graph module */
+  --display:"Bricolage Grotesque",system-ui,sans-serif;
+  --body:"IBM Plex Sans",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--ink);color:var(--paper);
+  font-family:var(--body);font-size:17px;line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  background-image:
+    linear-gradient(to right,rgba(39,65,96,.28) 1px,transparent 1px),
+    linear-gradient(to bottom,rgba(39,65,96,.28) 1px,transparent 1px);
+  background-size:var(--sheet) var(--sheet);
+}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+a{color:inherit}
+.eyebrow{
+  font-family:var(--mono);font-size:11px;font-weight:600;
+  letter-spacing:.22em;text-transform:uppercase;color:var(--dim);
+  display:flex;align-items:center;gap:12px;margin:0 0 20px;
+}
+.eyebrow::after{content:"";flex:1;height:1px;background:var(--rule)}
+header{border-bottom:1px solid var(--rule);background:rgba(14,26,43,.86);backdrop-filter:blur(6px);position:sticky;top:0;z-index:20}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;height:60px}
+.mark{font-family:var(--mono);font-weight:600;font-size:15px;letter-spacing:-.01em}
+.mark b{color:var(--signal);font-weight:600}
+.bar nav{display:flex;gap:22px;font-family:var(--mono);font-size:13px;color:var(--dim)}
+.bar nav a{text-decoration:none}
+.bar nav a:hover{color:var(--paper)}
+@media(max-width:680px){.bar nav a.hide-sm{display:none}}
+.hero{padding:76px 0 64px}
+h1{
+  font-family:var(--display);font-weight:800;
+  font-size:clamp(2.4rem,6.2vw,4.4rem);line-height:.97;
+  letter-spacing:-.035em;margin:0 0 22px;max-width:15ch;
+}
+h1 em{font-style:normal;color:var(--signal)}
+.lede{font-size:clamp(1.02rem,1.9vw,1.2rem);color:#C4D3E2;max-width:56ch;margin:0 0 32px}
+.lede b{color:var(--paper);font-weight:500}
+.term{
+  background:var(--ink-2);border:1px solid var(--rule);border-radius:4px;
+  font-family:var(--mono);font-size:13.5px;line-height:1.75;
+  overflow:hidden;box-shadow:0 24px 60px -30px #000;
+}
+.term-bar{
+  display:flex;align-items:center;gap:8px;padding:9px 14px;
+  border-bottom:1px solid var(--rule);color:var(--dim);font-size:11px;letter-spacing:.1em;
+}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--rule)}
+.term-body{padding:18px 16px;min-height:310px;white-space:pre-wrap;word-break:break-word}
+.c-dim{color:var(--dim)}
+.c-pass{color:var(--pass)}
+.c-sig{color:var(--signal)}
+.c-cmd{color:var(--paper)}
+.caret{display:inline-block;width:8px;height:15px;background:var(--signal);vertical-align:-2px;animation:blink 1.05s step-end infinite}
+@keyframes blink{50%{opacity:0}}
+.term-note{
+  font-family:var(--mono);font-size:11.5px;color:var(--dim);
+  padding:11px 16px;border-top:1px solid var(--rule);
+}
+.install{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:30px 0 0}
+.cmd{
+  font-family:var(--mono);font-size:13.5px;background:var(--ink-2);
+  border:1px solid var(--rule);border-radius:3px;padding:12px 15px;color:var(--paper);
+  display:flex;align-items:center;gap:14px;
+}
+.cmd span{color:var(--dim)}
+.copy{
+  font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  background:none;border:1px solid var(--rule);color:var(--dim);
+  padding:5px 9px;border-radius:2px;cursor:pointer;
+}
+.copy:hover{color:var(--signal);border-color:var(--signal)}
+.ghost{
+  font-family:var(--mono);font-size:13px;text-decoration:none;color:var(--dim);
+  border-bottom:1px solid var(--rule);padding-bottom:2px;
+}
+.ghost:hover{color:var(--paper);border-color:var(--signal)}
+.codes{padding:84px 0;border-top:1px solid var(--rule)}
+.code{
+  display:grid;grid-template-columns:96px 1fr;gap:28px;
+  padding:30px 0;border-top:1px solid var(--rule);
+}
+.code:first-of-type{border-top:none}
+.code-n{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--dim);padding-top:6px}
+.code-n b{display:block;font-family:var(--display);font-size:2.6rem;font-weight:800;line-height:1;letter-spacing:-.04em;margin-bottom:6px}
+.code:nth-of-type(1) .code-n b{color:var(--pass)}
+.code:nth-of-type(2) .code-n b{color:var(--signal)}
+.code:nth-of-type(3) .code-n b{color:var(--dim)}
+.code h3{font-family:var(--display);font-weight:700;font-size:1.45rem;letter-spacing:-.02em;margin:0 0 10px}
+.code p{margin:0 0 14px;color:#C4D3E2;max-width:60ch}
+.code code{font-family:var(--mono);font-size:.86em;color:var(--signal);background:var(--ink-2);padding:2px 6px;border-radius:2px}
+@media(max-width:680px){.code{grid-template-columns:1fr;gap:8px}.code-n b{font-size:2rem}}
+.band{background:var(--paper);color:var(--ink);padding:80px 0;background-image:none}
+.band .eyebrow{color:#5A7189}
+.band .eyebrow::after{background:#C9D6E2}
+.band h2{font-family:var(--display);font-weight:800;font-size:clamp(1.8rem,4vw,2.7rem);letter-spacing:-.03em;line-height:1.06;margin:0 0 18px;max-width:20ch}
+.band p{color:#33475C;max-width:58ch;margin:0 0 18px}
+.grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:start}
+@media(max-width:820px){.grid2{grid-template-columns:1fr;gap:36px}}
+.controls{font-family:var(--mono);font-size:12.5px;list-style:none;padding:0;margin:22px 0 0;border-top:1px solid #C9D6E2}
+.controls li{padding:10px 0;border-bottom:1px solid #C9D6E2;display:flex;justify-content:space-between;gap:18px;color:#33475C}
+.controls b{color:var(--ink);font-weight:600}
+form{background:#fff;border:1px solid #C9D6E2;border-radius:4px;padding:26px}
+form h3{font-family:var(--display);font-weight:700;font-size:1.18rem;margin:0 0 8px;letter-spacing:-.02em}
+form p{font-size:14.5px;margin:0 0 18px}
+label{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#5A7189;display:block;margin-bottom:7px}
+input,select{
+  width:100%;font-family:var(--body);font-size:15px;padding:11px 12px;
+  border:1px solid #C9D6E2;border-radius:3px;background:#fff;color:var(--ink);margin-bottom:16px;
+}
+input:focus,select:focus{outline:2px solid var(--signal);outline-offset:1px;border-color:transparent}
+button[type=submit]{
+  width:100%;font-family:var(--mono);font-size:13px;letter-spacing:.08em;text-transform:uppercase;
+  background:var(--ink);color:var(--paper);border:none;border-radius:3px;padding:14px;cursor:pointer;
+}
+button[type=submit]:hover{background:#1B3550}
+.fineprint{font-family:var(--mono);font-size:11px;color:#7C93AE;margin:14px 0 0;line-height:1.6}
+.formmsg{font-family:var(--mono);font-size:13px;margin-top:14px}
+.hire{padding:80px 0}
+.hire h2{font-family:var(--display);font-weight:800;font-size:clamp(1.7rem,3.6vw,2.4rem);letter-spacing:-.03em;margin:0 0 16px;max-width:22ch}
+.hire p{color:#C4D3E2;max-width:58ch}
+.btn{
+  display:inline-block;margin-top:22px;font-family:var(--mono);font-size:13px;
+  letter-spacing:.08em;text-transform:uppercase;text-decoration:none;
+  border:1px solid var(--signal);color:var(--signal);padding:13px 22px;border-radius:3px;
+}
+.btn:hover{background:var(--signal);color:var(--ink)}
+footer{border-top:1px solid var(--rule);padding:30px 0;font-family:var(--mono);font-size:12px;color:var(--dim)}
+.foot{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between}
+footer a{text-decoration:none}
+footer a:hover{color:var(--paper)}
+:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <div class="mark">bridge<b>ENV</b></div>
+    <nav>
+      <a href="#codes" class="hide-sm">How it works</a>
+      <a href="#evidence">Evidence pack</a>
+      <a href="https://github.com/artificialBRIDGEllc/bridge-env">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero wrap">
+  <p class="eyebrow">MIT licensed · zero dependencies · node ≥ 18</p>
+  <h1>Your app knows which env vars it needs. <em>Nothing else does.</em></h1>
+  <p class="lede">bridgeENV reads the code that actually calls <code style="font-family:var(--mono);font-size:.9em">process.env</code> and writes the contract down — then fails the pull request when that contract goes stale, and syncs the values to your deploy target without you opening a dashboard. <b>The missing variable becomes a review comment instead of a 2am page.</b></p>
+
+  <div class="term" id="term">
+    <div class="term-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span style="margin-left:6px">masterdev — bridge-env check</span></div>
+    <div class="term-body" id="out"></div>
+    <div class="term-note">Real output. Secret values are masked on every path the tool can print to.</div>
+  </div>
+
+  <div class="install">
+    <div class="cmd"><span>$</span><code id="inst">npx bridge-env scan</code><button class="copy" id="cp">Copy</button></div>
+    <a class="ghost" href="https://github.com/artificialBRIDGEllc/bridge-env">Read the source →</a>
+  </div>
+</section>
+
+<section class="codes wrap" id="codes">
+  <p class="eyebrow">The whole product is which exit code you get</p>
+
+  <div class="code">
+    <div class="code-n"><b>0</b>Contract met</div>
+    <div>
+      <h3>Declare it once, from the code itself</h3>
+      <p><code>bridge-env scan</code> walks the tree for every <code>process.env.X</code>, <code>os.getenv</code>, and <code>${VAR}</code> in your compose and CI files, and writes <code>env.contract.json</code> with the file and line that reads each one. A variable with an inline default is marked optional, because the app already runs without it.</p>
+      <p style="color:var(--dim);font-size:15px">You fix what it guessed wrong — required, secret, description. Those three fields are yours and survive every re-scan.</p>
+    </div>
+  </div>
+
+  <div class="code">
+    <div class="code-n"><b>1</b>Contract unmet</div>
+    <div>
+      <h3>The build stops before the deploy does</h3>
+      <p><code>scan --check</code> fails the pull request when someone adds a variable the contract doesn't declare. <code>check</code> fails a start-up that's missing one, and names the line that reads it. <code>audit</code> fails on credential-shaped literals sitting in your tree, and writes dated evidence while it's there.</p>
+      <p style="color:var(--dim);font-size:15px">Every one of these is a non-zero exit, so CI blocks the merge without extra wiring.</p>
+    </div>
+  </div>
+
+  <div class="code">
+    <div class="code-n"><b>2</b>Tool or auth</div>
+    <div>
+      <h3>Sync from one store, hands off</h3>
+      <p><code>sync</code> pushes values from AWS Secrets Manager, Doppler, or a local file to Railway or Vercel, then <code>diff</code> proves they landed. If the store is short a required value, it says which ones and writes nothing — you get the list up front instead of a half-configured service.</p>
+      <p style="color:var(--dim);font-size:15px">Adding a variable becomes: write the code, run scan, set the value once. The workflow does the rest.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="evidence">
+  <div class="wrap grid2">
+    <div>
+      <p class="eyebrow">For teams with an auditor</p>
+      <h2>The audit trail is a side effect, not a second project</h2>
+      <p>We built this because we ship software into a HIPAA perimeter, where "we're careful with secrets" is not an answer anyone accepts. <code style="font-family:var(--mono);font-size:.85em">bridge-env audit --evidence</code> emits a dated JSON artifact — what was scanned, what was found, what was clean — that maps onto the controls your auditor is going to ask about anyway.</p>
+      <p>The evidence pack below is the mapping itself: which command satisfies which control, what the artifact needs to contain, and how to hand it over without a screenshot folder.</p>
+      <ul class="controls">
+        <li><b>SOC 2 CC6.1</b><span>logical access &amp; credential custody</span></li>
+        <li><b>SOC 2 CC6.6</b><span>credentials outside the boundary</span></li>
+        <li><b>HIPAA §164.312(a)(2)(i)</b><span>unique identification &amp; access</span></li>
+      </ul>
+    </div>
+
+    <form id="lead" novalidate>
+      <h3>Get the evidence pack</h3>
+      <p>Control mapping, the artifact schema, and the auditor hand-off checklist. One email, sent once.</p>
+
+      <label for="email">Work email</label>
+      <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@company.com">
+
+      <label for="ctx">What's driving it</label>
+      <select id="ctx" name="context">
+        <option value="">Choose one</option>
+        <option value="soc2">Preparing for SOC 2</option>
+        <option value="hipaa">HIPAA / BAA obligations</option>
+        <option value="customer">A customer's security review</option>
+        <option value="curious">Just want the tool</option>
+      </select>
+
+      <button type="submit">Send the pack</button>
+      <p class="formmsg" id="msg" role="status" aria-live="polite"></p>
+      <p class="fineprint">The tool is MIT on GitHub and always will be — nothing here is gated. This list is for the evidence pack and occasional notes on shipping in regulated environments. Unsubscribe in one click.</p>
+    </form>
+  </div>
+</section>
+
+<section class="hire wrap">
+  <p class="eyebrow">theBRIDGE builds</p>
+  <h2>If the compliance part is the reason your build keeps slipping, that's the work we do.</h2>
+  <p>artificialBRIDGE ships production software under HIPAA and CMS constraints — the perimeter design, the evidence trail, and the parts that fail an audit if you get them wrong. bridgeENV is one small piece of that we open-sourced. The rest is for hire.</p>
+  <a class="btn" href="https://thebridgebuilds.com">See what we build →</a>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <span>bridgeENV — MIT — artificialBRIDGE LLC</span>
+    <span><a href="https://github.com/artificialBRIDGEllc/bridge-env">GitHub</a> · <a href="https://theartificialbridge.com">theartificialbridge.com</a> · <a href="https://thebridgebuilds.com">thebridgebuilds.com</a></span>
+  </div>
+</footer>
+
+<script>
+/* Config. LEAD_ENDPOINT is injected at build time and declared in env.contract.json —
+   this page is governed by the tool it advertises. */
+window.BRIDGE_ENV_SITE = {
+  LEAD_ENDPOINT: "__PUBLIC_LEAD_ENDPOINT__"
+};
+
+/* Replay the tool's real failing output. */
+const LINES = [
+  ['c-dim',  '$ '], ['c-cmd', 'bridge-env check --env production\n'],
+  ['c-cmd',  'masterdev'], ['c-dim', ' @ '], ['c-cmd', 'production'], ['c-dim', ' — 8 declared\n'],
+  ['c-pass', '  \u2713 '], ['c-cmd', 'MODEL                        '], ['c-dim', 'claude-sonnet-4-6\n'],
+  ['c-pass', '  \u2713 '], ['c-cmd', 'WORKSPACE_DIR                '], ['c-dim', '/workspace\n'],
+  ['c-pass', '  \u2713 '], ['c-cmd', 'ACCESS_TOKEN                 '], ['c-dim', 'abc************789 (len 34)\n'],
+  ['c-sig',  '  \u2717 '], ['c-cmd', 'DATABASE_URL                 '], ['c-dim', '(unset)\n'],
+  ['c-sig',  '  \u2717 '], ['c-cmd', 'OPENROUTER_API_KEY           '], ['c-dim', '(unset)\n'],
+  ['c-dim',  '  \u00b7 '], ['c-dim', 'FEATURE_FLAG_X               (unset) optional\n\n'],
+  ['c-sig',  'MISSING '], ['c-cmd', 'DATABASE_URL\n'],
+  ['c-dim',  '        read at scripts/load.py:2\n'],
+  ['c-sig',  'MISSING '], ['c-cmd', 'OPENROUTER_API_KEY\n'],
+  ['c-dim',  '        read at railway.json:1\n\n'],
+  ['c-sig',  '2 required var(s) unmet for "production".\n'],
+  ['c-dim',  'fix: bridge-env sync --target railway\n\n'],
+  ['c-dim',  '$ '], ['c-cmd', 'echo $?\n'], ['c-sig', '1\n']
+];
+const out = document.getElementById('out');
+const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function paint(all){
+  out.textContent = '';
+  const frag = document.createDocumentFragment();
+  for (const [cls, text] of LINES){
+    const s = document.createElement('span'); s.className = cls; s.textContent = text; frag.appendChild(s);
+  }
+  out.appendChild(frag);
+  if (all) { const c = document.createElement('i'); c.className = 'caret'; out.appendChild(c); }
+}
+
+if (reduced) { paint(true); }
+else {
+  let li = 0, ci = 0, node = null;
+  const caret = document.createElement('i'); caret.className = 'caret';
+  out.appendChild(caret);
+  (function tick(){
+    if (li >= LINES.length) return;
+    const [cls, text] = LINES[li];
+    if (ci === 0){ node = document.createElement('span'); node.className = cls; out.insertBefore(node, caret); }
+    node.textContent += text[ci++];
+    if (ci >= text.length){ li++; ci = 0; }
+    setTimeout(tick, text[ci-1] === '\n' ? 110 : 9);
+  })();
+}
+
+document.getElementById('cp').addEventListener('click', async (e) => {
+  try {
+    await navigator.clipboard.writeText(document.getElementById('inst').textContent);
+    e.target.textContent = 'Copied';
+    setTimeout(() => { e.target.textContent = 'Copy'; }, 1600);
+  } catch { e.target.textContent = 'Select it'; }
+});
+
+document.getElementById('lead').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  const email = document.getElementById('email');
+  const endpoint = window.BRIDGE_ENV_SITE.LEAD_ENDPOINT;
+
+  if (!email.value || !email.checkValidity()){
+    msg.style.color = '#B4531E';
+    msg.textContent = 'That address is not valid — check for a typo.';
+    email.focus();
+    return;
+  }
+  if (!endpoint || endpoint.startsWith('__')){
+    msg.style.color = '#B4531E';
+    msg.textContent = 'The form is not connected yet. Set PUBLIC_LEAD_ENDPOINT and redeploy.';
+    return;
+  }
+
+  const btn = e.target.querySelector('button[type=submit]');
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: email.value,
+        context: document.getElementById('ctx').value || 'unspecified',
+        source: 'bridgeenv-landing'
+      })
+    });
+    if (!res.ok) throw new Error(res.status);
+    msg.style.color = '#1F7A63';
+    msg.textContent = 'Sent. Check your inbox in the next minute.';
+    e.target.querySelectorAll('input,select').forEach(f => f.value = '');
+    btn.textContent = 'Sent';
+  } catch {
+    msg.style.color = '#B4531E';
+    msg.textContent = 'That did not go through. Email lang@theartificialbridge.com and I will send it directly.';
+    btn.disabled = false; btn.textContent = 'Send the pack';
+  }
+});
+</script>
+</body>
+</html>

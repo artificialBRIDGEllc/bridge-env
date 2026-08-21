@@ -1,0 +1,37 @@
+{
+  "name": "bridge-env",
+  "version": "1.0.0",
+  "description": "bridgeENV — declare your env vars, or find out at 2am. Derives the config contract from the code that reads it, gates the PR, and syncs to your deploy target. Zero dependencies.",
+  "type": "module",
+  "bin": {
+    "bridge-env": "bin/bridge-env.mjs"
+  },
+  "files": [
+    "bin/",
+    "env.contract.schema.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "keywords": [
+    "env",
+    "dotenv",
+    "environment-variables",
+    "config",
+    "secrets",
+    "ci",
+    "drift",
+    "railway",
+    "vercel"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/artificialBRIDGEllc/bridge-env.git"
+  },
+  "scripts": {
+    "test": "node test/run.mjs"
+  }
+}
